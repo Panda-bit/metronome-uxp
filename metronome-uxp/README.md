@@ -109,3 +109,48 @@ removes all markers from the chosen target in one undoable step. Every
   left out of this port's scope; the UXP DOM supports keyframes
   (`ComponentParam.createAddKeyframeAction`), so it can be added later.
 - No `localFileSystem` permission needed — least-privilege manifest.
+
+---
+
+## 6. Rebuilding from a fresh git clone
+
+The repository intentionally **excludes** the vendored Essentia source and all
+build outputs (they total ~326 MB and are fully reproducible). The following
+paths are gitignored:
+
+- `addon/third_party/essentia/` — Essentia source (auto-cloned on build)
+- `addon/third_party/essentia-install/` — static Essentia build product
+- `addon/build/`, `addon/build-x64/` — CMake build directories
+
+The two shipped Mac binaries **are** committed
+(`plugin/mac/arm64/` + `plugin/mac/x64/metronome-addon.uxpaddon`), so a fresh
+clone can be loaded in UXP Developer Tool and run **without rebuilding** on
+macOS. Rebuild only if you change the C++ addon.
+
+To rebuild on macOS:
+
+```bash
+brew install cmake eigen pkgconf          # one-time prerequisites
+cd metronome-uxp/addon
+
+# build.sh re-clones Essentia (github.com/MTG/essentia) into
+# third_party/essentia automatically if it is missing:
+./scripts/build-essentia-macos.sh                 # arm64 (Apple Silicon)
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build build
+
+# Intel slice (cross-compiled from Apple Silicon):
+ARCH=x86_64 ./scripts/build-essentia-macos.sh
+cmake -B build-x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
+cmake --build build-x64
+```
+
+Each `cmake --build` copies the resulting `.uxpaddon` into the matching
+`plugin/mac/<arch>/` folder. On an unsigned local build, clear Gatekeeper
+quarantine once: `xattr -dr com.apple.quarantine plugin/`.
+
+> **Windows** (`plugin/win/x64/`) cannot be cross-compiled from macOS —
+> `AudioDecoder.cpp`'s Windows path uses Media Foundation APIs that only build
+> under MSVC on Windows. See `addon/README-BUILD.md` for the Windows steps.
+
+Full build reference: [`addon/README-BUILD.md`](addon/README-BUILD.md).
