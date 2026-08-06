@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Vendored third-party source (re-cloneable) and build outputs
+metronome-uxp/addon/third_party/essentia/
+metronome-uxp/addon/third_party/essentia-install/
+
+# CMake build directories
+metronome-uxp/addon/build/
+metronome-uxp/addon/build-x64/
+
+# Keep the shipped .uxpaddon binaries under plugin/mac/ (deliverables) —
+# they are intentionally NOT ignored.

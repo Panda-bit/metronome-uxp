@@ -1,0 +1,111 @@
+# Metronome 2.0 — Premiere Pro UXP Beat-Marker Plugin
+
+Modern UXP port of the legacy CEP "Metronome" extension (v1.0.4). Analyzes a
+selected audio clip and places beat markers on the clip (source) or the
+sequence, with Essentia-powered intelligent beat detection plus fixed BPM and
+fixed millisecond-interval modes.
+
+---
+
+## 1. Feasibility audit (July 2026, official Adobe Premiere UXP docs)
+
+**Verdict: a Hybrid UXP plugin with a native C++ `.uxpaddon` is required — but
+only for Intelligent beat detection and the optional "Detect BPM" helper. The
+fixed BPM/ms modes, all marker operations, and the whole panel run in plain
+UXP JavaScript.**
+
+Per-capability findings:
+
+| CEP capability | UXP status | Consequence |
+|---|---|---|
+| Panel UI (HTML/CSS/JS) | ✅ UXP panels with Spectrum UXP widgets (`sp-picker`, `sp-slider`, `sp-button`, …) | Direct port |
+| ExtendScript DOM (`$.evalFile`, `evalScript`) | ✅ Replaced by the [Premiere UXP DOM](https://developer.adobe.com/premiere-pro/uxp/ppro-reference/): `require("premierepro")`, `Markers.getMarkers(sequence \| clipProjectItem)`, `createAddMarkerAction`, `Sequence.getSelection/getPlayerPosition/getEndTime`, `ClipProjectItem.getMediaFilePath`, `TickTime` | Direct port; mutations go through `project.lockedAccess()` + `project.executeTransaction()` (single undo step — an upgrade over CEP) |
+| Filesystem read of media (`require('fs')`) | ✅ Available in UXP (`localFileSystem` permission) | **Not** a reason for Hybrid — and in this port the panel never reads media itself; the native addon takes a path |
+| `AudioContext.decodeAudioData` (MP3/WAV/AAC decode) | ❌ No Web Audio API in UXP | Must decode natively → **Hybrid required** |
+| Essentia.js WASM (`RhythmExtractor2013`) | ❌ WebAssembly is **not officially supported** in the UXP JS runtime (community workarounds crash newer hosts — see [forum report](https://forums.creativeclouddeveloper.com/t/when-my-uxp-plugin-uses-wasm-photoshop-2025-crashes/8619)) | Run Essentia **C++** in the addon → **Hybrid required** |
+| Performance (minutes of PCM analysis) | ⚠️ UXP scripting thread would block the panel | Addon runs analysis on a worker thread, returns a Promise |
+| Hybrid plugins in Premiere | ✅ [Officially supported](https://developer.adobe.com/premiere-pro/uxp/plugins/hybrid-plugins/): manifest v6, `"addon"` entry + `enableAddon` permission, **Premiere Pro ≥ 26.2**, UDT ≥ 2.2 | Threading rules honored (worker spawn from main thread, promise resolution on scripting thread) |
+
+Key doc sources: [Premiere UXP overview](https://developer.adobe.com/premiere-pro/uxp/) ·
+[Markers class](https://developer.adobe.com/premiere-pro/uxp/ppro-reference/classes/markers) ·
+[Hybrid plugin build guide](https://developer.adobe.com/premiere-pro/uxp/plugins/hybrid-plugins/build) ·
+[AdobeDocs/uxp-premiere-pro-samples](https://github.com/AdobeDocs/uxp-premiere-pro-samples)
+
+---
+
+## 2. Layout
+
+```
+metronome-uxp/
+├── plugin/                  ← load this folder's manifest.json in UXP Developer Tool
+│   ├── manifest.json        manifest v6, hybrid addon declaration
+│   ├── index.html           Spectrum UXP panel
+│   ├── styles.css
+│   ├── js/
+│   │   ├── main.js          UI controller, workflows, progress, validation
+│   │   ├── ppro.js          all Premiere DOM access (markers, selection, playhead)
+│   │   ├── beats.js         pure post-processing + interval math (unit-tested)
+│   │   └── addon.js         native engine bridge (graceful when missing)
+│   ├── mac/{arm64,x64}/     metronome-addon.uxpaddon goes here (built)
+│   └── win/x64/
+├── addon/                   ← C++ hybrid addon source
+│   ├── src/module.cpp       UXP glue: analyze_beats() → Promise
+│   ├── src/AudioDecoder.*   AudioToolbox (macOS) / Media Foundation (Windows)
+│   ├── src/BeatAnalyzer.*   Essentia RhythmExtractor2013 wrapper
+│   ├── src/{api,utilities}/ Adobe hybrid SDK glue (vendored)
+│   ├── CMakeLists.txt
+│   ├── scripts/build-essentia-macos.sh
+│   └── README-BUILD.md      ← build instructions
+└── README.md
+```
+
+## 3. Install & run
+
+1. Build the addon (`addon/README-BUILD.md`) — required for Intelligent mode.
+2. Open **UXP Developer Tool 2.2+** → *Add Plugin* → `plugin/manifest.json` → *Load*.
+   Requires **Premiere Pro 26.2+**.
+3. The panel appears under Window ▸ Plugins ▸ Metronome. The header badge shows
+   **engine: native** when the addon loaded; without it the fixed BPM/ms modes
+   still work fully.
+
+## 4. Modes
+
+### Intelligent (Essentia beat detection)
+Select an audio clip in the timeline → **Add Markers**. The addon decodes the
+clip's in/out segment (any format Premiere imports) and runs
+`RhythmExtractor2013`. Detection tuning (all real algorithm parameters):
+
+- **Tracker** — *Multifeature* (accurate, reports 0–5.32 confidence) or *Degara* (≈3× faster)
+- **Min / Max tempo** — constrain the tempo search range (40–180 / 60–250 BPM);
+  tightening the range around the song's real tempo is the single most
+  effective accuracy lever (e.g. 80–160 for pop/EDM)
+
+Marker post-processing (applied to detected beats, in this order):
+
+- **Beat timing** — half (every 2nd beat), normal, or double (adds midpoints)
+- **Keep every Nth beat** — e.g. 4 marks only downbeats in 4/4
+- **Beat offset (ms)** — global shift; negative values compensate markers landing late on soft transients
+- **Minimum interval (ms)** — drops beats that crowd the previous kept one
+- **Marker density cap** — hard maximum; thins evenly rather than truncating
+
+### Fixed BPM / Fixed millisecond interval
+No Essentia involved. Markers start at the **playhead** and repeat every beat
+(60/BPM) or every N ms until a user-chosen end boundary: **selected clip end**,
+**sequence end**, or **custom duration**. In BPM mode, **Detect BPM** (optional,
+needs the addon + a selected clip) fills the field with the song's measured BPM.
+
+### Targets & clearing
+Markers can go to the **clip (source)** — appears in the source monitor and
+ripples with the clip — or to the **sequence** timeline. **Clear Markers**
+removes all markers from the chosen target in one undoable step. Every
+"Add Markers" run is likewise a single Edit ▸ Undo step.
+
+## 5. Differences from the CEP version
+
+- Audio decoding moved from Web Audio to the OS media stack — AAC/M4A now work
+  even where browser codecs were missing, and analysis no longer blocks the UI.
+- Marker writes are transactional (one undo step) instead of N separate steps.
+- The volume-keyframe action from CEP (`addKeyframesToClip`) was intentionally
+  left out of this port's scope; the UXP DOM supports keyframes
+  (`ComponentParam.createAddKeyframeAction`), so it can be added later.
+- No `localFileSystem` permission needed — least-privilege manifest.

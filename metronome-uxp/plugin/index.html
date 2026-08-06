@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="js/beats.js"></script>
+  <script src="js/addon.js"></script>
+  <script src="js/ppro.js"></script>
+  <script src="js/main.js"></script>
+</head>
+<body>
+  <div class="panel">
+
+    <div class="row header-row">
+      <sp-heading size="XS">Metronome - Beat Detection</sp-heading>
+      <span id="engineBadge" class="engine-dot engine-loading" title="Native analysis engine status"></span>
+    </div>
+
+    <div class="field">
+      <sp-field-label for="modePicker">Mode</sp-field-label>
+      <sp-picker id="modePicker">
+        <sp-menu slot="options">
+          <sp-menu-item value="intelligent" selected>Intelligent (Essentia.js)</sp-menu-item>
+          <sp-menu-item value="bpm">Fixed BPM interval</sp-menu-item>
+          <sp-menu-item value="ms">Fixed millisecond interval</sp-menu-item>
+        </sp-menu>
+      </sp-picker>
+    </div>
+
+    <div class="field">
+      <sp-field-label for="targetPicker">Add markers to</sp-field-label>
+      <sp-picker id="targetPicker">
+        <sp-menu slot="options">
+          <sp-menu-item value="clip" selected>Clip (source) markers</sp-menu-item>
+          <sp-menu-item value="sequence">Sequence markers</sp-menu-item>
+        </sp-menu>
+      </sp-picker>
+    </div>
+
+    <sp-divider size="small"></sp-divider>
+
+    <div id="intelligentSection">
+      <div class="field-row">
+        <sp-field-label for="minTempoNum">Min tempo (BPM) — 40 to 180</sp-field-label>
+        <input class="num" id="minTempoNum" type="text" value="40" />
+      </div>
+
+      <div class="field-row">
+        <sp-field-label for="maxTempoNum">Max tempo (BPM) — 60 to 250</sp-field-label>
+        <input class="num" id="maxTempoNum" type="text" value="208" />
+      </div>
+
+      <div class="post-processing-box">
+        <button id="postToggle" class="collapse-header" aria-expanded="false">
+          <sp-detail>MARKER POST-PROCESSING SETTINGS</sp-detail>
+        </button>
+
+        <div id="postBody" class="collapse-body hidden">
+        <div class="field">
+          <sp-field-label>Beat timing</sp-field-label>
+          <sp-radio-group id="timingGroup" class="hgroup">
+            <sp-radio value="half">Half</sp-radio>
+            <sp-radio value="normal" checked>Normal</sp-radio>
+            <sp-radio value="double">Double</sp-radio>
+          </sp-radio-group>
+        </div>
+
+        <div class="field-row">
+          <sp-field-label for="nthNum">Keep every Nth beat</sp-field-label>
+          <input class="num" id="nthNum" type="text" value="1" />
+        </div>
+
+        <div class="field-row">
+          <sp-field-label for="offsetNum">Beat offset (ms)</sp-field-label>
+          <input class="num" id="offsetNum" type="text" value="0" />
+        </div>
+
+        <div class="field-row">
+          <sp-field-label for="minGapNum">Minimum interval (ms)</sp-field-label>
+          <input class="num" id="minGapNum" type="text" value="0" />
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="intervalSection" class="hidden">
+      <div class="field interval-value-row">
+        <div>
+          <sp-field-label for="intervalValue" id="intervalValueLabel">BPM</sp-field-label>
+          <sp-textfield id="intervalValue" value="120"></sp-textfield>
+        </div>
+        <sp-button id="detectBpmBtn" variant="secondary" quiet title="Analyze the selected clip with Essentia and fill in its BPM">Detect BPM</sp-button>
+      </div>
+
+      <div class="field">
+        <sp-field-label for="endPicker">Place markers from playhead until</sp-field-label>
+        <sp-picker id="endPicker">
+          <sp-menu slot="options">
+            <sp-menu-item value="clip" selected>Selected clip end</sp-menu-item>
+            <sp-menu-item value="sequence">Sequence end</sp-menu-item>
+            <sp-menu-item value="custom">Custom duration</sp-menu-item>
+          </sp-menu>
+        </sp-picker>
+      </div>
+
+      <div class="field hidden" id="customDurationField">
+        <sp-field-label for="customDuration">Duration (seconds)</sp-field-label>
+        <sp-textfield id="customDuration" value="60"></sp-textfield>
+      </div>
+
+      <sp-body size="XS" class="hint">Markers start at the current playhead position.</sp-body>
+    </div>
+
+    <sp-divider size="small"></sp-divider>
+
+    <div class="row button-row">
+      <sp-button id="runBtn" variant="cta">Add Markers</sp-button>
+      <sp-button id="clearBtn" variant="secondary">Clear Markers</sp-button>
+    </div>
+
+    <div id="progressContainer" class="hidden">
+      <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+      <sp-body size="XS" id="progressText"></sp-body>
+    </div>
+
+    <sp-body size="XS" id="status" class="status"></sp-body>
+    <div id="errorBox" class="error hidden"></div>
+    <div id="resultBox" class="result hidden"></div>
+
+  </div>
+</body>
+</html>
