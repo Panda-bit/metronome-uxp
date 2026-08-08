@@ -8,6 +8,9 @@
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreFoundation/CoreFoundation.h>
 #elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX  // otherwise <windows.h> defines min/max macros that break std::min/std::max below
+#endif
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
