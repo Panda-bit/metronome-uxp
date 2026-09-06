@@ -12,10 +12,7 @@
     "name": "metronome-addon.uxpaddon"
   },
   "requiredPermissions": {
-    "enableAddon": true,
-    "launchProcess": {
-      "schemes": ["https"]
-    }
+    "enableAddon": true
   },
   "entrypoints": [
     {
