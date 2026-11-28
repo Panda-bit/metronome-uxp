@@ -76,6 +76,13 @@ target_compile_definitions(essentia PRIVATE
     _USE_MATH_DEFINES
     NOMINMAX
     _CRT_SECURE_NO_WARNINGS
+    # config.h marks every class __declspec(dllexport) on Windows. This is a
+    # static library, so there is nothing to export, and under clang-cl the
+    # attribute forces early instantiation of EssentiaFactory<>::_instance,
+    # which breaks the explicit specializations in essentia.cpp. Turn
+    # __declspec(dllexport) into an empty __declspec() for Essentia only (the
+    # addon keeps it for its UXP entry point).
+    dllexport=
 )
 target_link_libraries(essentia PRIVATE Eigen3::Eigen)
 
