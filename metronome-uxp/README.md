@@ -41,6 +41,9 @@ metronome-uxp/
 │   ├── manifest.json        manifest v6, hybrid addon declaration
 │   ├── index.html           Spectrum UXP panel
 │   ├── styles.css
+│   ├── LICENSE              AGPL-3.0 (ships inside the .ccx)
+│   ├── THIRD_PARTY_NOTICES.md  Essentia, Kiss FFT, Eigen, … notices
+│   ├── licenses/            MPL-2.0, LGPL-3.0, GPL-3.0 texts
 │   ├── js/
 │   │   ├── main.js          UI controller, workflows, progress, validation
 │   │   ├── ppro.js          all Premiere DOM access (markers, selection, playhead)
@@ -118,31 +121,35 @@ The repository intentionally **excludes** the vendored Essentia source and all
 build outputs (they total ~326 MB and are fully reproducible). The following
 paths are gitignored:
 
-- `addon/third_party/essentia/` — Essentia source (auto-cloned on build)
-- `addon/third_party/essentia-install/` — static Essentia build product
-- `addon/build/`, `addon/build-x64/` — CMake build directories
+- `addon/third_party/essentia/` — Essentia source (fetched at the pinned commit on build)
+- `addon/third_party/essentia-install-<arch>/` — static Essentia build products
+- `addon/build-<arch>/` — CMake build directories
 
 The two shipped Mac binaries **are** committed
-(`plugin/mac/arm64/` + `plugin/mac/x64/metronome-addon.uxpaddon`), so a fresh
-clone can be loaded in UXP Developer Tool and run **without rebuilding** on
-macOS. Rebuild only if you change the C++ addon.
+(`plugin/mac/arm64/` + `plugin/mac/x64/metronome-addon.uxpaddon`), signed with
+a Developer ID certificate and notarized, so a fresh clone can be loaded in UXP
+Developer Tool and run **without rebuilding** on macOS 14 or later. Rebuild
+only if you change the C++ addon.
 
-To rebuild on macOS:
+To rebuild on macOS (targets macOS 14.0, Premiere Pro 26.x's minimum):
 
 ```bash
 brew install cmake eigen pkgconf          # one-time prerequisites
 cd metronome-uxp/addon
 
-# build.sh re-clones Essentia (github.com/MTG/essentia) into
-# third_party/essentia automatically if it is missing:
+# Fetches Essentia at the pinned commit into third_party/essentia if missing
+# (and refuses to build from any other revision):
 ./scripts/build-essentia-macos.sh                 # arm64 (Apple Silicon)
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build build
+cmake -B build-arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build build-arm64
 
 # Intel slice (cross-compiled from Apple Silicon):
 ARCH=x86_64 ./scripts/build-essentia-macos.sh
-cmake -B build-x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
-cmake --build build-x64
+cmake -B build-x86_64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
+cmake --build build-x86_64
+
+# Sign (Developer ID, hardened runtime) + notarize both slices:
+./scripts/sign-notarize-macos.sh
 ```
 
 Each `cmake --build` copies the resulting `.uxpaddon` into the matching
@@ -154,3 +161,60 @@ quarantine once: `xattr -dr com.apple.quarantine plugin/`.
 > under MSVC on Windows. See `addon/README-BUILD.md` for the Windows steps.
 
 Full build reference: [`addon/README-BUILD.md`](addon/README-BUILD.md).
+
+---
+
+## 7. License
+
+Copyright (C) 2026 Lucas Ho.
+
+Metronome is free software: you can redistribute it and/or modify it under the
+terms of the **GNU Affero General Public License** as published by the Free
+Software Foundation, either **version 3** of the License, or (at your option)
+any later version. It is distributed in the hope that it will be useful, but
+**WITHOUT ANY WARRANTY**; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See [`LICENSE`](../LICENSE) for the full
+text.
+
+Why AGPL: the native engine statically links
+[Essentia](https://github.com/MTG/essentia), which is licensed under
+AGPL-3.0-or-later. The whole plugin (panel JavaScript + native addon) is
+therefore distributed under the same license, and Metronome is released as
+non-commercial open source.
+
+- Project-owned source files carry an `SPDX-License-Identifier: AGPL-3.0-or-later`
+  header. The vendored Adobe hybrid-addon glue (`addon/src/api/`,
+  `addon/src/utilities/`) keeps Adobe's own terms and is **not** relicensed.
+- Third-party components, versions and license texts:
+  [`plugin/THIRD_PARTY_NOTICES.md`](plugin/THIRD_PARTY_NOTICES.md) and
+  [`plugin/licenses/`](plugin/licenses/).
+- `plugin/LICENSE`, `plugin/THIRD_PARTY_NOTICES.md` and `plugin/licenses/` sit
+  inside the plugin folder so they ship in every `.ccx`. The panel footer shows
+  the copyright, license, no-warranty statement and source location (AGPL §5(d)
+  "Appropriate Legal Notices").
+
+### Corresponding source (AGPL §6)
+
+Every distributed build (`.ccx`, Marketplace listing, or loose plugin folder)
+must be matched by publicly available Corresponding Source:
+
+- **This repository**, public at <https://github.com/Panda-bit/metronome-uxp>,
+  tagged with the plugin version of each release (e.g. `v2.0.0`). The tag must
+  contain the exact sources and build scripts used for the shipped binaries.
+- **Essentia**, pinned to commit `f6db1f605c72afc889cf0ac82048277a7c75a455`
+  (`ESSENTIA_COMMIT` in `addon/scripts/build-essentia-macos.sh`), built
+  unmodified as a static lightweight library (`--lightweight= --fft=KISS`).
+- **Build scripts** (`addon/CMakeLists.txt`, `addon/scripts/`) are part of the
+  Corresponding Source; the steps in §6 reproduce the macOS binaries.
+
+Changing the Essentia pin requires rebuilding **all three** binaries (mac
+arm64, mac x64, win x64) and updating `THIRD_PARTY_NOTICES.md`.
+
+### Release checklist (licensing)
+
+- [ ] Repository is **public** and the release tag is pushed before the plugin
+      is distributed anywhere.
+- [ ] `plugin/win/x64/metronome-addon.uxpaddon` rebuilt from the pinned
+      Essentia commit. *(Open: the current Windows binary was built on
+      2026-09-06 from an unrecorded Essentia revision.)*
+- [ ] Marketplace listing description states the license and links the source.

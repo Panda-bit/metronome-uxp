@@ -1,4 +1,13 @@
+# Copyright (C) 2026 Lucas Ho
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 cmake_minimum_required(VERSION 3.20)
+
+# Oldest macOS the addon must load on (Premiere Pro 26.x minimum). Must be set
+# before project(); Essentia is built with the same target by
+# scripts/build-essentia-macos.sh.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS version")
+
 project(metronome-addon CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -6,8 +15,19 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Path to a static Essentia install (include/ + lib/libessentia.a).
-# Build it with scripts/build-essentia-macos.sh, or point at your own.
-set(ESSENTIA_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/essentia-install"
+# Build it with scripts/build-essentia-macos.sh (one prefix per arch on macOS),
+# or point at your own.
+if(APPLE)
+    if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+        set(_ESSENTIA_ARCH "x86_64")
+    else()
+        set(_ESSENTIA_ARCH "arm64")
+    endif()
+    set(_ESSENTIA_DEFAULT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/essentia-install-${_ESSENTIA_ARCH}")
+else()
+    set(_ESSENTIA_DEFAULT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/essentia-install")
+endif()
+set(ESSENTIA_ROOT "${_ESSENTIA_DEFAULT_ROOT}"
     CACHE PATH "Prefix where Essentia (static) is installed")
 
 if(NOT EXISTS "${ESSENTIA_ROOT}/include/essentia/essentia.h")

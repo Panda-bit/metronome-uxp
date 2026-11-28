@@ -6,18 +6,34 @@ decoding compressed audio (via the OS media stack) and Essentia beat tracking
 
 ## Requirements
 
-- **macOS**: Xcode command line tools, CMake ≥ 3.20, python3, `brew install eigen`
+- **macOS**: Xcode command line tools, CMake ≥ 3.20, python3, `brew install cmake eigen pkgconf`
 - **Windows**: Visual Studio 2022 (Desktop C++), CMake ≥ 3.20; Essentia must be
   built statically with MSVC (see Essentia docs) and passed via `-DESSENTIA_ROOT`
 - Premiere Pro **26.2+** and UXP Developer Tool **2.2+** to load hybrid plugins
 
+## Pinned Essentia revision (license requirement)
+
+All shipped binaries must be built from **one** Essentia revision:
+`f6db1f605c72afc889cf0ac82048277a7c75a455` (`ESSENTIA_COMMIT` in
+`scripts/build-essentia-macos.sh`). Essentia is AGPL-3.0-or-later, so each
+released binary must correspond to published source — see the License section
+of `../README.md`. The macOS script fetches this commit and refuses to build
+from any other revision or from a modified checkout.
+
 ## macOS build
+
+Targets **macOS 14.0** (Premiere Pro 26.x minimum) for both Essentia and the
+addon; `otool -l <addon> | grep minos` must print `14.0`.
 
 ```bash
 cd addon
-./scripts/build-essentia-macos.sh          # one-time: static Essentia (KissFFT, no deps)
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
-cmake --build build
+./scripts/build-essentia-macos.sh          # static Essentia (KissFFT, no deps) → third_party/essentia-install-arm64
+cmake -B build-arm64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake --build build-arm64
+
+ARCH=x86_64 ./scripts/build-essentia-macos.sh   # → third_party/essentia-install-x86_64
+cmake -B build-x86_64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
+cmake --build build-x86_64
 ```
 
 The post-build step copies `metronome-addon.uxpaddon` into
@@ -25,10 +41,30 @@ The post-build step copies `metronome-addon.uxpaddon` into
 `-DCMAKE_OSX_ARCHITECTURES=x86_64`). Apple Silicon Premiere only loads the
 `arm64` binary; ship both folders to cover Intel Macs.
 
-Note: build Essentia separately per architecture (`ARCH=x86_64` env var for the
-script) — the addon and Essentia architectures must match.
+Essentia is built separately per architecture into its own prefix, and CMake
+picks the matching `third_party/essentia-install-<arch>` automatically.
+
+### Signing and notarization
+
+Adobe's Marketplace requires the macOS `.uxpaddon` files to be signed with a
+Developer ID Application certificate and notarized:
+
+```bash
+# one-time: store notary credentials (app-specific password) in the keychain
+xcrun notarytool store-credentials metronome-notary --apple-id <apple-id> --team-id A26WYGVKQC
+
+./scripts/sign-notarize-macos.sh
+```
+
+The script signs both slices (hardened runtime + timestamp), submits them to
+Apple, waits for the result, and verifies with `spctl` that Gatekeeper reports
+`source=Notarized Developer ID`. Re-run it after **every** rebuild.
 
 ## Windows build
+
+Build Essentia with MSVC from the **same pinned commit** as above
+(`git fetch --depth 1 origin f6db1f605c72afc889cf0ac82048277a7c75a455`), static,
+lightweight, KissFFT — then:
 
 ```powershell
 cd addon

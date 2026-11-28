@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Lucas Ho
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 function postProcessBeats(ticks, opts) {
   let beats = ticks.slice().sort((a, b) => a - b);
 

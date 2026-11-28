@@ -11,3 +11,7 @@ metronome-uxp/addon/build-x64/
 
 # Keep the shipped .uxpaddon binaries under plugin/mac/ (deliverables) —
 # they are intentionally NOT ignored.
+
+# Per-arch Essentia installs and CMake build dirs (build-arm64, build-x86_64, …)
+metronome-uxp/addon/third_party/essentia-install-*/
+metronome-uxp/addon/build-*/

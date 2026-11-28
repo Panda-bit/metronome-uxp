@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Lucas Ho
+ * SPDX-License-Identifier: AGPL-3.0-or-later */
+
 html,
 body {
   height: 100%;
@@ -206,6 +209,16 @@ sp-picker {
   padding: 8px 10px;
   font-size: 11px;
   line-height: 1.5;
+}
+
+.legal {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 9px;
+  line-height: 1.4;
+  opacity: 0.55;
+  user-select: text;
+  word-break: break-word;
 }
 
 .hidden {
