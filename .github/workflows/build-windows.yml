@@ -1,0 +1,86 @@
+# Copyright (C) 2026 Lucas Ho
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Builds plugin/win/x64/metronome-addon.uxpaddon on a clean GitHub-hosted
+# Windows runner from public sources only: this repository, Essentia at the
+# pinned commit (unmodified), and Eigen 5.0.1. The uploaded artifact is the
+# binary that ships in the .ccx.
+name: Build Windows addon
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "metronome-uxp/addon/**"
+      - ".github/workflows/build-windows.yml"
+
+jobs:
+  build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    env:
+      EIGEN_VERSION: "5.0.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Essentia at the pinned commit
+        run: |
+          set -euo pipefail
+          PIN="$(sed -n 's/^ESSENTIA_COMMIT="\(.*\)"/\1/p' metronome-uxp/addon/scripts/build-essentia-macos.sh)"
+          echo "Essentia pin: $PIN"
+          git init -q essentia
+          git -C essentia remote add origin https://github.com/MTG/essentia.git
+          git -C essentia fetch -q --depth 1 origin "$PIN"
+          git -C essentia checkout -q --detach FETCH_HEAD
+          test "$(git -C essentia rev-parse HEAD)" = "$PIN"
+          test -z "$(git -C essentia status --porcelain)"
+          # The committed MSVC inputs must have been generated from this pin.
+          grep -q "at commit $PIN" metronome-uxp/addon/essentia-msvc/essentia_algorithms_reg.cpp
+          grep -q "\"${PIN:0:7}\"" metronome-uxp/addon/essentia-msvc/version.h
+
+      - name: Install Eigen ${{ env.EIGEN_VERSION }}
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 --branch "$EIGEN_VERSION" https://gitlab.com/libeigen/eigen.git eigen-src
+          cmake -S eigen-src -B eigen-build -DBUILD_TESTING=OFF -DEIGEN_BUILD_DOC=OFF \
+                -DEIGEN_BUILD_PKGCONFIG=OFF -DEIGEN_BUILD_BLAS=OFF -DEIGEN_BUILD_LAPACK=OFF
+          cmake --install eigen-build --prefix "$PWD/eigen-install"
+
+      - name: Build Essentia (static, lightweight, MSVC)
+        run: |
+          set -euo pipefail
+          cmake -S metronome-uxp/addon/essentia-msvc -B build-essentia -G "Visual Studio 17 2022" -A x64 \
+                -DESSENTIA_SRC="$PWD/essentia" -DCMAKE_PREFIX_PATH="$PWD/eigen-install"
+          cmake --build build-essentia --config Release -- -m
+          cmake --install build-essentia --config Release --prefix "$PWD/metronome-uxp/addon/third_party/essentia-install"
+
+      - name: Build addon
+        run: |
+          set -euo pipefail
+          cd metronome-uxp/addon
+          cmake -B build-win -G "Visual Studio 17 2022" -A x64 \
+                -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/eigen-install"
+          cmake --build build-win --config Release -- -m
+
+      - name: Verify binary
+        run: |
+          set -euo pipefail
+          F=metronome-uxp/plugin/win/x64/metronome-addon.uxpaddon
+          ls -l "$F"
+          PIN="$(sed -n 's/^ESSENTIA_COMMIT="\(.*\)"/\1/p' metronome-uxp/addon/scripts/build-essentia-macos.sh)"
+          grep -a -q "${PIN:0:7}" "$F" || { echo "Essentia SHA ${PIN:0:7} not embedded in $F"; exit 1; }
+          if grep -a -q "${PIN:0:7}-dirty" "$F"; then echo "built from a dirty Essentia tree"; exit 1; fi
+          VSWHERE="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          VS="$("$VSWHERE" -latest -property installationPath)"
+          DUMPBIN="$(find "$VS/VC/Tools/MSVC" -path '*Hostx64/x64/dumpbin.exe' | head -1)"
+          "$DUMPBIN" -nologo -exports "$F"
+          "$DUMPBIN" -nologo -dependents "$F"
+          sha256sum "$F"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metronome-addon-win-x64
+          path: metronome-uxp/plugin/win/x64/metronome-addon.uxpaddon
+          if-no-files-found: error
