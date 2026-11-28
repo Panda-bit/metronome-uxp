@@ -48,10 +48,10 @@ jobs:
                 -DEIGEN_BUILD_PKGCONFIG=OFF -DEIGEN_BUILD_BLAS=OFF -DEIGEN_BUILD_LAPACK=OFF
           cmake --install eigen-build --prefix "$PWD/eigen-install"
 
-      - name: Build Essentia (static, lightweight, MSVC)
+      - name: Build Essentia (static, lightweight, clang-cl)
         run: |
           set -euo pipefail
-          cmake -S metronome-uxp/addon/essentia-msvc -B build-essentia -G "Visual Studio 17 2022" -A x64 \
+          cmake -S metronome-uxp/addon/essentia-msvc -B build-essentia -G "Visual Studio 17 2022" -A x64 -T ClangCL \
                 -DESSENTIA_SRC="$PWD/essentia" -DCMAKE_PREFIX_PATH="$PWD/eigen-install"
           cmake --build build-essentia --config Release -- -m
           cmake --install build-essentia --config Release --prefix "$PWD/metronome-uxp/addon/third_party/essentia-install"
@@ -60,9 +60,14 @@ jobs:
         run: |
           set -euo pipefail
           cd metronome-uxp/addon
-          cmake -B build-win -G "Visual Studio 17 2022" -A x64 \
-                -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/eigen-install"
+          cmake -B build-win -G "Visual Studio 17 2022" -A x64 -T ClangCL \
+                -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/eigen-install" -DMETRONOME_BUILD_TESTS=ON
           cmake --build build-win --config Release -- -m
+
+      - name: Smoke test (decode + beat tracking on a 120 BPM click track)
+        run: |
+          set -euo pipefail
+          metronome-uxp/addon/build-win/Release/beat_smoke.exe "$(cygpath -w "$RUNNER_TEMP")\\click.wav"
 
       - name: Verify binary
         run: |

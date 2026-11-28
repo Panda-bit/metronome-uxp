@@ -1,7 +1,15 @@
 # Copyright (C) 2026 Lucas Ho
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Static, lightweight (KissFFT, Eigen only) Essentia for MSVC.
+# Static, lightweight (KissFFT, Eigen only) Essentia for Windows, built with
+# Visual Studio's clang-cl toolset (MSVC ABI, CRT and STL).
+#
+# Why clang-cl and not cl.exe: roguevector.h's OS_WIN32 branch calls
+# std::vector internals (_Myfirst()/_Mylast()/_Myend()) that the MSVC STL
+# removed, so cl.exe cannot compile Essentia unmodified. Under clang-cl the
+# header's __clang__ branch is used instead; tests/beat_smoke.cpp checks that
+# it holds for the MSVC STL. The addon is built with the same toolset (-T
+# ClangCL) so both sides see the same RogueVector.
 #
 # Essentia's own waf build cannot target MSVC (its win32 branch hardcodes
 # MinGW), so this file compiles the *unmodified* pinned Essentia sources with
@@ -9,7 +17,7 @@
 # (--build-static --lightweight= --fft=KISS). Those inputs are captured from the
 # macOS build by scripts/gen-essentia-msvc-inputs.sh into this folder.
 #
-#   cmake -S essentia-msvc -B build-essentia -DESSENTIA_SRC=<essentia checkout> \
+#   cmake -S essentia-msvc -B build-essentia -A x64 -T ClangCL -DESSENTIA_SRC=<essentia checkout> \
 #         -DEigen3_DIR=<eigen>/share/eigen3/cmake
 #   cmake --build build-essentia --config Release
 #   cmake --install build-essentia --config Release --prefix third_party/essentia-install
@@ -74,7 +82,11 @@ target_link_libraries(essentia PRIVATE Eigen3::Eigen)
 if(MSVC)
     # /bigobj: Eigen-heavy translation units exceed the default section count.
     # /utf-8: sources contain UTF-8 in comments and strings.
-    target_compile_options(essentia PRIVATE /EHsc /bigobj /utf-8 /W1 /MP)
+    target_compile_options(essentia PRIVATE /EHsc /bigobj /utf-8 /W1)
+endif()
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    message(FATAL_ERROR "Build with the ClangCL toolset (-T ClangCL); cl.exe cannot "
+                        "compile Essentia's roguevector.h unmodified.")
 endif()
 
 # Install layout identical to `waf install`: lib/ + include/essentia/**.h

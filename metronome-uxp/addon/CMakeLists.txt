@@ -80,6 +80,17 @@ elseif(WIN32)
     )
 endif()
 
+# Smoke test of the decoder + beat tracker on a generated click track (no
+# Premiere needed). CI runs it on Windows: -DMETRONOME_BUILD_TESTS=ON.
+option(METRONOME_BUILD_TESTS "Build the native engine smoke test" OFF)
+if(METRONOME_BUILD_TESTS)
+    add_executable(beat_smoke tests/beat_smoke.cpp src/AudioDecoder.cpp src/BeatAnalyzer.cpp)
+    get_target_property(_addon_includes metronome-addon INCLUDE_DIRECTORIES)
+    get_target_property(_addon_libs metronome-addon LINK_LIBRARIES)
+    target_include_directories(beat_smoke PRIVATE ${_addon_includes})
+    target_link_libraries(beat_smoke PRIVATE ${_addon_libs})
+endif()
+
 # Drop the built addon straight into the plugin's per-platform folder.
 if(APPLE)
     if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")

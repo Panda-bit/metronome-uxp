@@ -62,14 +62,36 @@ Apple, waits for the result, and verifies with `spctl` that Gatekeeper reports
 
 ## Windows build
 
-Build Essentia with MSVC from the **same pinned commit** as above
-(`git fetch --depth 1 origin f6db1f605c72afc889cf0ac82048277a7c75a455`), static,
-lightweight, KissFFT — then:
+Essentia's waf build cannot target MSVC (its `win32` branch hardcodes MinGW),
+so Windows compiles the **same pinned, unmodified** Essentia sources with
+`essentia-msvc/CMakeLists.txt`. Its inputs are captured from the macOS build
+and committed:
 
-```powershell
+- `essentia-msvc/sources.txt`: every file waf compiled
+- `essentia-msvc/essentia_algorithms_reg.cpp`: the algorithm registry waf generated
+- `essentia-msvc/version.h`: the version header waf generated (embeds the SHA)
+
+Regenerate them with `./scripts/gen-essentia-msvc-inputs.sh` after
+`./scripts/build-essentia-macos.sh` whenever the pin or configure flags change.
+
+**CI (no Windows PC needed):** `.github/workflows/build-windows.yml` builds
+Eigen 5.0.1, Essentia and the addon on a GitHub-hosted `windows-2022` runner,
+checks that the binary embeds the pinned Essentia SHA (and not `-dirty`), and
+uploads `metronome-addon-win-x64` as an artifact. Copy it into
+`plugin/win/x64/`.
+
+**Locally on Windows** (VS 2022, CMake ≥ 3.20, Git Bash):
+
+```bash
+git clone https://github.com/MTG/essentia.git essentia
+git -C essentia checkout f6db1f605c72afc889cf0ac82048277a7c75a455
+cmake -S addon/essentia-msvc -B build-essentia -A x64 \
+      -DESSENTIA_SRC="$PWD/essentia" -DCMAKE_PREFIX_PATH=<eigen-install>
+cmake --build build-essentia --config Release
+cmake --install build-essentia --config Release --prefix addon/third_party/essentia-install
 cd addon
-cmake -B build -DESSENTIA_ROOT=C:/path/to/essentia-install
-cmake --build build --config Release
+cmake -B build-win -A x64 -DCMAKE_PREFIX_PATH=<eigen-install>
+cmake --build build-win --config Release
 ```
 
 Output is copied to `..\plugin\win\x64\`.
