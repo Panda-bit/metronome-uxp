@@ -6,6 +6,9 @@ Complete corresponding source code: <https://github.com/Panda-bit/metronome-uxp>
 
 The native analysis engine (`mac/*/metronome-addon.uxpaddon`,
 `win/x64/metronome-addon.uxpaddon`) statically links the components below.
+All three binaries are built from the same Essentia revision; the Windows one
+is compiled from the unmodified sources with `addon/essentia-msvc/` in the
+source repository.
 Full license texts not reproduced inline are in the `licenses/` folder next to
 this file.
 

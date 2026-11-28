@@ -156,9 +156,12 @@ Each `cmake --build` copies the resulting `.uxpaddon` into the matching
 `plugin/mac/<arch>/` folder. On an unsigned local build, clear Gatekeeper
 quarantine once: `xattr -dr com.apple.quarantine plugin/`.
 
-> **Windows** (`plugin/win/x64/`) cannot be cross-compiled from macOS —
-> `AudioDecoder.cpp`'s Windows path uses Media Foundation APIs that only build
-> under MSVC on Windows. See `addon/README-BUILD.md` for the Windows steps.
+> **Windows** (`plugin/win/x64/`) is built by GitHub Actions
+> (`.github/workflows/build-windows.yml`) on a clean Windows runner, from the
+> same pinned Essentia sources, and smoke-tested there (decode + beat tracking
+> on a generated 120 BPM click track). Download the `metronome-addon-win-x64`
+> artifact into `plugin/win/x64/`. See `addon/README-BUILD.md` for details and
+> local Windows steps.
 
 Full build reference: [`addon/README-BUILD.md`](addon/README-BUILD.md).
 
@@ -204,17 +207,19 @@ must be matched by publicly available Corresponding Source:
 - **Essentia**, pinned to commit `f6db1f605c72afc889cf0ac82048277a7c75a455`
   (`ESSENTIA_COMMIT` in `addon/scripts/build-essentia-macos.sh`), built
   unmodified as a static lightweight library (`--lightweight= --fft=KISS`).
-- **Build scripts** (`addon/CMakeLists.txt`, `addon/scripts/`) are part of the
-  Corresponding Source; the steps in §6 reproduce the macOS binaries.
+- **Build scripts** (`addon/CMakeLists.txt`, `addon/scripts/`,
+  `addon/essentia-msvc/`, `.github/workflows/build-windows.yml`) are part of
+  the Corresponding Source; the steps in §6 reproduce the macOS binaries and
+  the workflow reproduces the Windows binary (Eigen 5.0.1, Visual Studio 2022
+  ClangCL toolset).
 
 Changing the Essentia pin requires rebuilding **all three** binaries (mac
 arm64, mac x64, win x64) and updating `THIRD_PARTY_NOTICES.md`.
 
 ### Release checklist (licensing)
 
-- [ ] Repository is **public** and the release tag is pushed before the plugin
+- [x] Repository is **public** and the release tag is pushed before the plugin
       is distributed anywhere.
-- [ ] `plugin/win/x64/metronome-addon.uxpaddon` rebuilt from the pinned
-      Essentia commit. *(Open: the current Windows binary was built on
-      2026-09-06 from an unrecorded Essentia revision.)*
+- [x] `plugin/win/x64/metronome-addon.uxpaddon` rebuilt from the pinned
+      Essentia commit by the Windows workflow (binary embeds `f6db1f6`).
 - [ ] Marketplace listing description states the license and links the source.
